@@ -1,1 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MOSS Bounding Box Editor</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #13161c);
+      --panel: var(--tg-theme-secondary-bg-color, #1c202a);
+      --text: var(--tg-theme-text-color, #eef2f8);
+      --hint: var(--tg-theme-hint-color, #8d97ab);
+      --accent: var(--tg-theme-button-color, #38bdf8);
+      --accent-text: var(--tg-theme-button-text-color, #0b111a);
+      --danger: #f87171;
+      --border: rgba(255, 255, 255, 0.11);
+      --radius: 10px;
+    }
 
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 10px 10px 84px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      overscroll-behavior: none;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--hint);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    button, select, input, textarea {
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      outline: none;
+    }
+
+    button {
+      padding: 6px 10px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      user-select: none;
+    }
+
+    button:active { transform: scale(0.97); }
+    button.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+    button.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+    button.danger { color: var(--danger); border-color: rgba(248, 113, 113, 0.35); }
+    button.pill-on { background: rgba(52, 211, 153, 0.16); border-color: #34d399; color: #6ee7b7; }
+    button.pill-off { background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.45); color: #fca5a5; }
+
+    select { padding: 6px 8px; font-weight: 600; }
+
+    .canvas-wrap {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+
+    #canvas {
+      background: #10131a;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      touch-action: none;
+      display: block;
+      max-width: 100%;
+      cursor: crosshair;
+    }
+
+    .hint-line {
+      text-align: center;
+      font-size: 11px;
+      color: var(--hint);
+      margin-bottom: 8px;
+    }
+
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      margin-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+
+    .chip {
+      flex: 0 0 auto;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .seg {
+      display: inline-flex;
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 2px;
+      border: 1px solid var(--border);
+    }
+
+    .seg button {
+      border: none;
+      background: transparent;
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      color: var(--hint);
+    }
+
+    .seg button.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      box-shadow: none;
+    }
+
+    .field { margin-bottom: 8px; }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--hint);
+      margin-bottom: 4px;
+    }
+
+    textarea, input[type="number"] {
+      width: 100%;
+      padding: 7px 9px;
+      background: var(--bg);
+      resize: vertical;
+    }
+
+    textarea { min-height: 54px; line-height: 1.35; }
+
+    .coords {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .coords .field { margin-bottom: 0; }
+    .coords input { text-align: center; padding: 6px 4px; font-variant-numeric: tabular-nums; }
+
+    .footer-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 10px;
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 20;
+    }
+
+    .bytes-info { font-size: 11px; color: var(--hint); }
+    .bytes-info.warn { color: var(--danger); font-weight: 700; }
+
+    .toast {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 50;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <div class="topbar">
+    <div class="title-group">
+      <span>MOSS Layout</span>
+      <span id="resBadge" class="badge">1024×1024</span>
+    </div>
+    <div class="top-actions">
+      <button id="toggleEnabled" class="pill-on" type="button">BBoxes: ON</button>
+      <button id="toggleSnap" class="active" type="button">Snap 16px</button>
+      <select id="tplSelect" aria-label="Templates">
+        <option value="">Templates…</option>
+        <option value="2koma_v">2-Panel Vertical (2koma)</option>
+        <option value="2koma_h">2-Panel Horizontal</option>
+        <option value="poster">Poster (Title + Char + Sub)</option>
+        <option value="duo">Two Characters (L + R)</option>
+        <option value="bubble">Character + Speech Bubble</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="canvas"></canvas>
+  </div>
+  <div class="hint-line">Drag empty space to draw a box • Drag inside a box to move • Drag handles to resize</div>
+
+  <div class="bar">
+    <button id="addObj" type="button">+ Obj</button>
+    <button id="addChar" type="button">+ Char</button>
+    <button id="addText" type="button">+ Text</button>
+    <button id="clearAll" class="danger" type="button" style="margin-left:auto;">Clear All</button>
+  </div>
+
+  <div id="chips" class="chips"></div>
+
+  <div id="inspector" class="card" style="display:none;">
+    <div class="card-header">
+      <strong id="inspTitle">Box #1</strong>
+      <div class="seg">
+        <button type="button" data-type="obj">OBJ</button>
+        <button type="button" data-type="char">CHAR</button>
+        <button type="button" data-type="text">TEXT</button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button id="dupBox" type="button">Dup</button>
+        <button id="delBox" class="danger" type="button">Delete</button>
+      </div>
+    </div>
+
+    <div id="textFieldWrap" class="field" style="display:none;">
+      <label for="inpText">Exact text to render</label>
+      <textarea id="inpText" placeholder='e.g. "To be continued..."'></textarea>
+    </div>
+
+    <div class="field">
+      <label for="inpDesc">Visual / style description</label>
+      <textarea id="inpDesc" placeholder="Describe what appears inside this box (or typography style for text)..."></textarea>
+    </div>
+
+    <div class="coords">
+      <div class="field"><label for="inpX">X</label><input id="inpX" type="number" step="16" /></div>
+      <div class="field"><label for="inpY">Y</label><input id="inpY" type="number" step="16" /></div>
+      <div class="field"><label for="inpW">W</label><input id="inpW" type="number" step="16" /></div>
+      <div class="field"><label for="inpH">H</label><input id="inpH" type="number" step="16" /></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span id="bytesInfo" class="bytes-info">0 boxes • 0 / 4096 B</span>
+    <button id="saveBtn" class="primary" type="button">Save Layout to Bot</button>
+  </div>
+
+  <script>
+    const COLORS = [
+      "#38bdf8", "#fb923c", "#34d399", "#e879f9",
+      "#facc15", "#f87171", "#818cf8", "#a3e635"
+    ];
+    const TYPE_LABELS = { obj: "OBJ", char: "CHAR", text: "TEXT" };
+    const MIN_BOX = 32;
+    const HANDLE_HIT_PX = 18;
+    const MAX_SEND_BYTES = 4096;
+
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const state = {
+      canvasW: 1024,
+      canvasH: 1024,
+      enabled: true,
+      snap16: true,
+      boxes: [],
+      selectedIdx: -1,
+      defaultDrawType: "obj",
+    };
+
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const resBadge = document.getElementById("resBadge");
+    const toggleEnabledBtn = document.getElementById("toggleEnabled");
+    const toggleSnapBtn = document.getElementById("toggleSnap");
+    const tplSelect = document.getElementById("tplSelect");
+    const chipsEl = document.getElementById("chips");
+    const inspectorEl = document.getElementById("inspector");
+    const inspTitle = document.getElementById("inspTitle");
+    const textFieldWrap = document.getElementById("textFieldWrap");
+    const inpText = document.getElementById("inpText");
+    const inpDesc = document.getElementById("inpDesc");
+    const inpX = document.getElementById("inpX");
+    const inpY = document.getElementById("inpY");
+    const inpW = document.getElementById("inpW");
+    const inpH = document.getElementById("inpH");
+    const bytesInfo = document.getElementById("bytesInfo");
+    const saveBtn = document.getElementById("saveBtn");
+    const toastEl = document.getElementById("toast");
+
+    let displayW = 360;
+    let displayH = 360;
+    let scale = 1;
+    let dpr = Math.max(1, window.devicePixelRatio || 1);
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.display = "block";
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => { toastEl.style.display = "none"; }, 2200);
+    }
+
+    function decodeBase64UrlUtf8(b64u) {
+      let b64 = b64u.replace(/-/g, "+").replace(/_/g, "/");
+      while (b64.length % 4) b64 += "=";
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder("utf-8").decode(bytes);
+    }
+
+    function snapVal(v) {
+      return state.snap16 ? Math.round(v / 16) * 16 : Math.round(v);
+    }
+
+    function clampBox(b) {
+      b.width = Math.max(MIN_BOX, Math.min(state.canvasW, Math.round(b.width)));
+      b.height = Math.max(MIN_BOX, Math.min(state.canvasH, Math.round(b.height)));
+      b.x = Math.max(0, Math.min(state.canvasW - b.width, Math.round(b.x)));
+      b.y = Math.max(0, Math.min(state.canvasH - b.height, Math.round(b.y)));
+    }
+
+    function loadInitialState() {
+      const hash = window.location.hash || "";
+      const m = hash.match(/state=([^&]+)/);
+      if (!m) return;
+      try {
+        const parsed = JSON.parse(decodeBase64UrlUtf8(m[1]));
+        if (parsed.w > 0 && parsed.h > 0) {
+          state.canvasW = Math.round(parsed.w);
+          state.canvasH = Math.round(parsed.h);
+        }
+        if (typeof parsed.en === "number" || typeof parsed.en === "boolean") {
+          state.enabled = Boolean(parsed.en);
+        }
+        if (Array.isArray(parsed.b)) {
+          state.boxes = parsed.b.map((item) => {
+            const box = Array.isArray(item)
+              ? {
+                  x: Number(item[0]) || 0,
+                  y: Number(item[1]) || 0,
+                  width: Number(item[2]) || 256,
+                  height: Number(item[3]) || 256,
+                  type: ["obj", "char", "text"].includes(item[4]) ? item[4] : "obj",
+                  desc: String(item[5] || ""),
+                  text: String(item[6] || ""),
+                }
+              : {
+                  x: Number(item.x) || 0,
+                  y: Number(item.y) || 0,
+                  width: Number(item.width) || 256,
+                  height: Number(item.height) || 256,
+                  type: ["obj", "char", "text"].includes(item.type) ? item.type : "obj",
+                  desc: String(item.desc || ""),
+                  text: String(item.text || ""),
+                };
+            clampBox(box);
+            return box;
+          });
+          if (state.boxes.length > 0) state.selectedIdx = 0;
+        }
+      } catch (err) {
+        console.warn("Failed to decode #state hash:", err);
+      }
+    }
+
+    function resizeCanvas() {
+      const maxW = Math.min(window.innerWidth - 20, 560);
+      const maxH = Math.max(260, Math.min(window.innerHeight * 0.48, 520));
+      scale = Math.min(maxW / state.canvasW, maxH / state.canvasH);
+      displayW = Math.max(180, Math.round(state.canvasW * scale));
+      displayH = Math.max(180, Math.round(state.canvasH * scale));
+      dpr = Math.max(1, window.devicePixelRatio || 1);
+
+      canvas.style.width = displayW + "px";
+      canvas.style.height = displayH + "px";
+      canvas.width = Math.round(displayW * dpr);
+      canvas.height = Math.round(displayH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    function getHandles(b) {
+      const x0 = b.x * scale;
+      const y0 = b.y * scale;
+      const x1 = (b.x + b.width) * scale;
+      const y1 = (b.y + b.height) * scale;
+      const xm = (x0 + x1) / 2;
+      const ym = (y0 + y1) / 2;
+      return [
+        { name: "nw", x: x0, y: y0 },
+        { name: "n",  x: xm, y: y0 },
+        { name: "ne", x: x1, y: y0 },
+        { name: "e",  x: x1, y: ym },
+        { name: "se", x: x1, y: y1 },
+        { name: "s",  x: xm, y: y1 },
+        { name: "sw", x: x0, y: y1 },
+        { name: "w",  x: x0, y: ym },
+      ];
+    }
+
+    let interaction = null; // { mode: 'move'|'resize'|'draw', handle?, idx?, startX, startY, origBox?, draft? }
+
+    function draw() {
+      ctx.clearRect(0, 0, displayW, displayH);
+
+      // Background + 4x4 grid
+      ctx.fillStyle = "#11151d";
+      ctx.fillRect(0, 0, displayW, displayH);
+      for (let i = 1; i < 4; i++) {
+        ctx.strokeStyle = i === 2 ? "rgba(148,163,184,0.22)" : "rgba(148,163,184,0.10)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(Math.round((displayW * i) / 4) + 0.5, 0);
+        ctx.lineTo(Math.round((displayW * i) / 4) + 0.5, displayH);
+        ctx.moveTo(0, Math.round((displayH * i) / 4) + 0.5);
+        ctx.lineTo(displayW, Math.round((displayH * i) / 4) + 0.5);
+        ctx.stroke();
+      }
+
+      // Draw unselected first, selected on top
+      const order = state.boxes.map((_, i) => i);
+      if (state.selectedIdx >= 0 && state.selectedIdx < state.boxes.length) {
+        order.splice(order.indexOf(state.selectedIdx), 1);
+        order.push(state.selectedIdx);
+      }
+
+      for (const idx of order) {
+        const b = state.boxes[idx];
+        const color = COLORS[idx % COLORS.length];
+        const isSel = idx === state.selectedIdx;
+        const x = b.x * scale;
+        const y = b.y * scale;
+        const w = b.width * scale;
+        const h = b.height * scale;
+
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.globalAlpha = isSel ? 0.24 : 0.14;
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = isSel ? 2.5 : 1.5;
+        ctx.strokeRect(x + 0.5, y + 0.5, Math.max(1, w - 1), Math.max(1, h - 1));
+
+        // Header badge
+        const snippet = (b.type === "text" && b.text ? b.text : b.desc).replace(/\s+/g, " ").trim();
+        const label = `#${idx + 1} ${TYPE_LABELS[b.type]}${snippet ? ": " + snippet.slice(0, 18) : ""}`;
+        ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, sans-serif";
+        const tw = ctx.measureText(label).width;
+        const bw = Math.min(Math.max(40, w - 4), tw + 10);
+        const bh = 18;
+        const bx = Math.min(displayW - bw - 2, x + 2);
+        const by = Math.min(displayH - bh - 2, y + 2);
+
+        ctx.fillStyle = color;
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = "#0b111a";
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(bx, by, bw - 3, bh);
+        ctx.clip();
+        ctx.fillText(label, bx + 5, by + 13);
+        ctx.restore();
+
+        // Size tag at bottom-right of selected box
+        if (isSel && w >= 68 && h >= 36) {
+          const dimText = `${b.width}×${b.height}`;
+          ctx.font = "600 10px monospace";
+          const dtw = ctx.measureText(dimText).width + 8;
+          ctx.fillStyle = "rgba(11,17,26,0.82)";
+          ctx.fillRect(x + w - dtw - 3, y + h - 17, dtw, 14);
+          ctx.fillStyle = "#e2e8f0";
+          ctx.fillText(dimText, x + w - dtw + 1, y + h - 6);
+        }
+
+        // Resize handles on selected box
+        if (isSel) {
+          for (const hdl of getHandles(b)) {
+            ctx.fillStyle = "#ffffff";
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(hdl.x, hdl.y, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Live draft box while drawing
+      if (interaction && interaction.mode === "draw" && interaction.draft) {
+        const d = interaction.draft;
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.fillStyle = "rgba(56,189,248,0.16)";
+        ctx.fillRect(d.x * scale, d.y * scale, d.width * scale, d.height * scale);
+        ctx.strokeRect(d.x * scale, d.y * scale, d.width * scale, d.height * scale);
+        ctx.restore();
+      }
+
+      if (state.boxes.length === 0 && !interaction) {
+        ctx.fillStyle = "rgba(148,163,184,0.65)";
+        ctx.font = "600 13px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Drag anywhere to draw a bounding box", displayW / 2, displayH / 2);
+        ctx.textAlign = "left";
+      }
+    }
+
+    function buildPayloadString() {
+      const payload = {
+        v: 1,
+        w: state.canvasW,
+        h: state.canvasH,
+        en: state.enabled ? 1 : 0,
+        b: state.boxes.map((b) => [b.x, b.y, b.width, b.height, b.type, b.desc, b.text]),
+      };
+      return JSON.stringify(payload);
+    }
+
+    function updateFooterAndMainButton() {
+      const jsonStr = buildPayloadString();
+      const byteLen = new TextEncoder().encode(jsonStr).length;
+      const over = byteLen > MAX_SEND_BYTES;
+      bytesInfo.textContent = `${state.boxes.length} box${state.boxes.length === 1 ? "" : "es"} • ${byteLen} / ${MAX_SEND_BYTES} B`;
+      bytesInfo.classList.toggle("warn", over);
+      saveBtn.disabled = over;
+
+      if (tg && tg.MainButton) {
+        tg.MainButton.setText(
+          over
+            ? `Payload too large (${byteLen} B)`
+            : `Save Layout (${state.boxes.length} box${state.boxes.length === 1 ? "" : "es"})`
+        );
+        if (over) tg.MainButton.disable();
+        else tg.MainButton.enable();
+        tg.MainButton.show();
+      }
+    }
+
+    function renderUI() {
+      resBadge.textContent = `${state.canvasW}×${state.canvasH}`;
+      toggleEnabledBtn.textContent = state.enabled ? "BBoxes: ON" : "BBoxes: OFF";
+      toggleEnabledBtn.className = state.enabled ? "pill-on" : "pill-off";
+      toggleSnapBtn.classList.toggle("active", state.snap16);
+
+      // Chips
+      chipsEl.innerHTML = "";
+      state.boxes.forEach((b, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (idx === state.selectedIdx ? " active" : "");
+        btn.innerHTML = `<span class="dot" style="background:${COLORS[idx % COLORS.length]}"></span>#${idx + 1} ${TYPE_LABELS[b.type]}`;
+        btn.addEventListener("click", () => {
+          state.selectedIdx = idx;
+          renderUI();
+        });
+        chipsEl.appendChild(btn);
+      });
+
+      // Inspector
+      const b = state.boxes[state.selectedIdx];
+      if (!b) {
+        inspectorEl.style.display = "none";
+      } else {
+        inspectorEl.style.display = "block";
+        inspTitle.textContent = `Box #${state.selectedIdx + 1}`;
+        inspectorEl.querySelectorAll(".seg button").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.type === b.type);
+        });
+        textFieldWrap.style.display = b.type === "text" ? "block" : "none";
+        if (document.activeElement !== inpText) inpText.value = b.text;
+        if (document.activeElement !== inpDesc) inpDesc.value = b.desc;
+        if (document.activeElement !== inpX) inpX.value = b.x;
+        if (document.activeElement !== inpY) inpY.value = b.y;
+        if (document.activeElement !== inpW) inpW.value = b.width;
+        if (document.activeElement !== inpH) inpH.value = b.height;
+      }
+
+      draw();
+      updateFooterAndMainButton();
+    }
+
+    function pointerPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        sx: e.clientX - rect.left,
+        sy: e.clientY - rect.top,
+        cx: (e.clientX - rect.left) / scale,
+        cy: (e.clientY - rect.top) / scale,
+      };
+    }
+
+    function hitHandle(sx, sy, b) {
+      let best = null;
+      let bestDist = HANDLE_HIT_PX;
+      for (const h of getHandles(b)) {
+        const d = Math.hypot(sx - h.x, sy - h.y);
+        if (d <= bestDist) {
+          bestDist = d;
+          best = h.name;
+        }
+      }
+      return best;
+    }
+
+    function hitBox(cx, cy) {
+      // Check selected box first, then reverse order
+      const order = [];
+      if (state.selectedIdx >= 0 && state.selectedIdx < state.boxes.length) {
+        order.push(state.selectedIdx);
+      }
+      for (let i = state.boxes.length - 1; i >= 0; i--) {
+        if (i !== state.selectedIdx) order.push(i);
+      }
+      for (const i of order) {
+        const b = state.boxes[i];
+        if (cx >= b.x && cx <= b.x + b.width && cy >= b.y && cy <= b.y + b.height) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      const { sx, sy, cx, cy } = pointerPos(e);
+
+      // 1. Check resize handles on currently selected box
+      if (state.selectedIdx >= 0 && state.selectedIdx < state.boxes.length) {
+        const sel = state.boxes[state.selectedIdx];
+        const hdl = hitHandle(sx, sy, sel);
+        if (hdl) {
+          interaction = {
+            mode: "resize",
+            handle: hdl,
+            idx: state.selectedIdx,
+            startCx: cx,
+            startCy: cy,
+            orig: { ...sel },
+          };
+          return;
+        }
+      }
+
+      // 2. Check clicking inside an existing box
+      const hitIdx = hitBox(cx, cy);
+      if (hitIdx >= 0) {
+        state.selectedIdx = hitIdx;
+        interaction = {
+          mode: "move",
+          idx: hitIdx,
+          startCx: cx,
+          startCy: cy,
+          orig: { ...state.boxes[hitIdx] },
+        };
+        renderUI();
+        return;
+      }
+
+      // 3. Start drawing a new box on empty space
+      const ax = Math.max(0, Math.min(state.canvasW, snapVal(cx)));
+      const ay = Math.max(0, Math.min(state.canvasH, snapVal(cy)));
+      interaction = {
+        mode: "draw",
+        anchorX: ax,
+        anchorY: ay,
+        draft: { x: ax, y: ay, width: 0, height: 0 },
+      };
+      draw();
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!interaction) return;
+      e.preventDefault();
+      const { cx, cy } = pointerPos(e);
+
+      if (interaction.mode === "move") {
+        const b = state.boxes[interaction.idx];
+        b.x = snapVal(interaction.orig.x + (cx - interaction.startCx));
+        b.y = snapVal(interaction.orig.y + (cy - interaction.startCy));
+        clampBox(b);
+        renderUI();
+      } else if (interaction.mode === "resize") {
+        const b = state.boxes[interaction.idx];
+        const o = interaction.orig;
+        const h = interaction.handle;
+        let x0 = o.x, y0 = o.y, x1 = o.x + o.width, y1 = o.y + o.height;
+        const dx = cx - interaction.startCx;
+        const dy = cy - interaction.startCy;
+
+        if (h.includes("w")) x0 = Math.min(x1 - MIN_BOX, Math.max(0, snapVal(o.x + dx)));
+        if (h.includes("e")) x1 = Math.max(x0 + MIN_BOX, Math.min(state.canvasW, snapVal(o.x + o.width + dx)));
+        if (h.includes("n")) y0 = Math.min(y1 - MIN_BOX, Math.max(0, snapVal(o.y + dy)));
+        if (h.includes("s")) y1 = Math.max(y0 + MIN_BOX, Math.min(state.canvasH, snapVal(o.y + o.height + dy)));
+
+        b.x = Math.round(x0);
+        b.y = Math.round(y0);
+        b.width = Math.round(x1 - x0);
+        b.height = Math.round(y1 - y0);
+        clampBox(b);
+        renderUI();
+      } else if (interaction.mode === "draw") {
+        const curX = Math.max(0, Math.min(state.canvasW, snapVal(cx)));
+        const curY = Math.max(0, Math.min(state.canvasH, snapVal(cy)));
+        const x0 = Math.min(interaction.anchorX, curX);
+        const y0 = Math.min(interaction.anchorY, curY);
+        const x1 = Math.max(interaction.anchorX, curX);
+        const y1 = Math.max(interaction.anchorY, curY);
+        interaction.draft = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+        draw();
+      }
+    });
+
+    function endInteraction() {
+      if (!interaction) return;
+      if (interaction.mode === "draw" && interaction.draft) {
+        const d = interaction.draft;
+        if (d.width >= 24 && d.height >= 24) {
+          const box = {
+            x: d.x,
+            y: d.y,
+            width: Math.max(MIN_BOX, d.width),
+            height: Math.max(MIN_BOX, d.height),
+            type: state.defaultDrawType,
+            desc: state.defaultDrawType === "text" ? "Bold crisp lettering" : "",
+            text: state.defaultDrawType === "text" ? "TEXT" : "",
+          };
+          clampBox(box);
+          state.boxes.push(box);
+          state.selectedIdx = state.boxes.length - 1;
+          state.enabled = true;
+        }
+      }
+      interaction = null;
+      renderUI();
+    }
+
+    canvas.addEventListener("pointerup", endInteraction);
+    canvas.addEventListener("pointercancel", endInteraction);
+
+    function addBox(type) {
+      state.defaultDrawType = type;
+      const w = state.canvasW, h = state.canvasH;
+      const off = (state.boxes.length % 4) * 32;
+      const bw = type === "text" ? snapVal(w * 0.55) : snapVal(w * 0.45);
+      const bh = type === "text" ? snapVal(h * 0.18) : snapVal(h * 0.52);
+      const box = {
+        x: snapVal((w - bw) / 2 + off - 32),
+        y: type === "text" ? snapVal(48 + off) : snapVal((h - bh) / 2 + off - 32),
+        width: bw,
+        height: bh,
+        type,
+        desc: type === "text" ? "Bold clean lettering" : "",
+        text: type === "text" ? "TEXT" : "",
+      };
+      clampBox(box);
+      state.boxes.push(box);
+      state.selectedIdx = state.boxes.length - 1;
+      state.enabled = true;
+      renderUI();
+    }
+
+    function applyTemplate(name) {
+      const w = state.canvasW, h = state.canvasH;
+      const m = Math.max(16, snapVal(Math.min(w, h) / 32));
+      const hh = snapVal((h - m * 3) / 2);
+      const hw = snapVal((w - m * 3) / 2);
+
+      if (name === "2koma_v") {
+        state.boxes = [
+          { x: m, y: m, width: w - m * 2, height: hh, type: "obj", desc: "Top panel scene", text: "" },
+          { x: m, y: m * 2 + hh, width: w - m * 2, height: hh, type: "obj", desc: "Bottom panel scene", text: "" },
+        ];
+      } else if (name === "2koma_h") {
+        state.boxes = [
+          { x: m, y: m, width: hw, height: h - m * 2, type: "obj", desc: "Left panel scene", text: "" },
+          { x: m * 2 + hw, y: m, width: hw, height: h - m * 2, type: "obj", desc: "Right panel scene", text: "" },
+        ];
+      } else if (name === "poster") {
+        state.boxes = [
+          { x: m, y: m, width: w - m * 2, height: snapVal(h * 0.18), type: "text", desc: "Large bold poster title at the top", text: "TITLE" },
+          { x: snapVal(w * 0.12), y: snapVal(h * 0.22), width: snapVal(w * 0.76), height: snapVal(h * 0.58), type: "char", desc: "Main central subject", text: "" },
+          { x: snapVal(w * 0.10), y: snapVal(h * 0.82), width: snapVal(w * 0.80), height: snapVal(h * 0.14), type: "text", desc: "Centered subtitle at the bottom", text: "SUBTITLE" },
+        ];
+      } else if (name === "duo") {
+        state.boxes = [
+          { x: m, y: snapVal(h * 0.10), width: hw, height: snapVal(h * 0.85), type: "char", desc: "Left character", text: "" },
+          { x: m * 2 + hw, y: snapVal(h * 0.10), width: hw, height: snapVal(h * 0.85), type: "char", desc: "Right character", text: "" },
+        ];
+      } else if (name === "bubble") {
+        state.boxes = [
+          { x: snapVal(w * 0.12), y: snapVal(h * 0.15), width: snapVal(w * 0.76), height: snapVal(h * 0.80), type: "char", desc: "Main character", text: "" },
+          { x: snapVal(w * 0.56), y: snapVal(h * 0.06), width: snapVal(w * 0.38), height: snapVal(h * 0.22), type: "text", desc: "White speech bubble with crisp dark lettering", text: "HELLO!" },
+        ];
+      }
+      state.boxes.forEach(clampBox);
+      state.selectedIdx = state.boxes.length ? 0 : -1;
+      state.enabled = true;
+      renderUI();
+    }
+
+    // Button listeners
+    document.getElementById("addObj").addEventListener("click", () => addBox("obj"));
+    document.getElementById("addChar").addEventListener("click", () => addBox("char"));
+    document.getElementById("addText").addEventListener("click", () => addBox("text"));
+    document.getElementById("clearAll").addEventListener("click", () => {
+      state.boxes = [];
+      state.selectedIdx = -1;
+      renderUI();
+    });
+
+    toggleEnabledBtn.addEventListener("click", () => {
+      state.enabled = !state.enabled;
+      renderUI();
+    });
+
+    toggleSnapBtn.addEventListener("click", () => {
+      state.snap16 = !state.snap16;
+      renderUI();
+    });
+
+    tplSelect.addEventListener("change", () => {
+      if (tplSelect.value) {
+        applyTemplate(tplSelect.value);
+        tplSelect.value = "";
+      }
+    });
+
+    inspectorEl.querySelectorAll(".seg button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const b = state.boxes[state.selectedIdx];
+        if (!b) return;
+        b.type = btn.dataset.type;
+        state.defaultDrawType = b.type;
+        renderUI();
+      });
+    });
+
+    document.getElementById("dupBox").addEventListener("click", () => {
+      const b = state.boxes[state.selectedIdx];
+      if (!b) return;
+      const copy = { ...b, x: b.x + 32, y: b.y + 32 };
+      clampBox(copy);
+      state.boxes.push(copy);
+      state.selectedIdx = state.boxes.length - 1;
+      renderUI();
+    });
+
+    document.getElementById("delBox").addEventListener("click", () => {
+      if (state.selectedIdx < 0) return;
+      state.boxes.splice(state.selectedIdx, 1);
+      state.selectedIdx = Math.min(state.selectedIdx, state.boxes.length - 1);
+      renderUI();
+    });
+
+    inpText.addEventListener("input", () => {
+      const b = state.boxes[state.selectedIdx];
+      if (!b) return;
+      b.text = inpText.value;
+      draw();
+      updateFooterAndMainButton();
+    });
+
+    inpDesc.addEventListener("input", () => {
+      const b = state.boxes[state.selectedIdx];
+      if (!b) return;
+      b.desc = inpDesc.value;
+      draw();
+      updateFooterAndMainButton();
+    });
+
+    function bindCoordInput(el, field) {
+      el.addEventListener("change", () => {
+        const b = state.boxes[state.selectedIdx];
+        if (!b) return;
+        const val = parseInt(el.value, 10);
+        if (!Number.isNaN(val)) {
+          b[field] = val;
+          clampBox(b);
+          renderUI();
+        }
+      });
+    }
+    bindCoordInput(inpX, "x");
+    bindCoordInput(inpY, "y");
+    bindCoordInput(inpW, "width");
+    bindCoordInput(inpH, "height");
+
+    function saveToBot() {
+      const payload = buildPayloadString();
+      const byteLen = new TextEncoder().encode(payload).length;
+      if (byteLen > MAX_SEND_BYTES) {
+        showToast(`Too large (${byteLen} B > 4096 B). Shorten descriptions.`);
+        return;
+      }
+      if (tg && typeof tg.sendData === "function" && tg.initData !== undefined && tg.platform !== "unknown") {
+        tg.sendData(payload);
+      } else {
+        // Browser preview fallback
+        console.log("MOSS BBox Payload:", payload);
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(payload).catch(() => {});
+        }
+        showToast("Browser preview: payload copied to clipboard / console");
+      }
+    }
+
+    saveBtn.addEventListener("click", saveToBot);
+    if (tg && tg.MainButton) {
+      tg.MainButton.onClick(saveToBot);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+
+    loadInitialState();
+    resizeCanvas();
+    renderUI();
+  </script>
+</body>
+</html>
